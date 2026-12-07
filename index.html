@@ -24,7 +24,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",s
 h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.wrap{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.wrap{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -56,6 +56,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .cardx.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}.cardx.bad::before{background:var(--bad);border-color:var(--bad)}
 .ev{font-size:16px;line-height:1.3;font-weight:500}
 .yr{display:block;font-family:Fraunces,serif;font-weight:800;font-size:15px;color:var(--acc);margin-top:3px}
+.cards.done .cardx{padding:6px 12px 6px 16px}.cards.done .ev{font-size:14px;line-height:1.25}.cards.done .yr{margin:0;font-size:15px;text-align:right;white-space:nowrap}
 .mv{display:grid;gap:4px}.mv button{width:38px;height:30px;border:1px solid var(--line);background:transparent;border-radius:8px;font-size:13px;color:var(--mute)}
 .mv button:disabled{opacity:.3}
 </style>
@@ -70,14 +71,14 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .tries{display:flex;justify-content:center;gap:8px;margin:12px 0 0;align-items:center;color:var(--mute);font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}.dot.used{background:var(--line)}
 .msg{text-align:center;min-height:24px;margin:8px 0 0;font-weight:500}
-.res{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:none}
-.res h2{font-size:28px;margin-bottom:6px}.res p{margin:0 0 10px;color:var(--mute)}
+.res{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:none}
+.res h2{font-size:24px;margin-bottom:2px}.res p{margin:0 0 8px;color:var(--mute);font-size:14px}
 .share{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:16px;margin:8px 0 12px}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
 .row .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
-.stats div{background:var(--bg);border-radius:10px;padding:8px 2px;text-align:center}.stats b{display:block;font-family:Fraunces,serif;font-size:26px;line-height:1}.stats span{font-size:11px;color:var(--mute)}
-.next{text-align:center;color:var(--mute);font-size:14px;margin:12px 0 0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 12px}
+.stats div{background:var(--bg);border-radius:10px;padding:8px 2px;text-align:center}.stats b{display:block;font-family:Fraunces,serif;font-size:20px;line-height:1}.stats span{font-size:11px;color:var(--mute)}
+.next{text-align:center;color:var(--mute);font-size:13px;margin:10px 0 0}
 </style>
 <button class="go" id="bGo"></button>
 <div class="tries" id="tries"></div>
@@ -290,14 +291,15 @@ function render(){
   document.documentElement.lang=LANG;$('lead').textContent=L().lead;$('bArch').textContent=L().arch;$('bLang').textContent=LANG==='pt'?'EN':'PT';$('eA').textContent=L().old;$('eB').textContent=L().new;$('bGo').textContent=L().go;
   $('title').textContent=isDaily(P.n)?(P.n===TODAY?L().puz+P.n:L().archn+P.n):L().prac;
   $('date').textContent=isDaily(P.n)?dateOf(P.n).toLocaleDateString(L().loc,{day:'numeric',month:'short',year:'numeric'}):L().unl;
-  const last=S.tries[S.tries.length-1];
-  $('cards').style.height=(4*H+3*G)+'px';
+  const last=S.tries[S.tries.length-1];const h=S.done?64:H,g=S.done?8:G;
+  $('lead').style.display=S.done?'none':'';$('cards').classList.toggle('done',S.done);
+  $('cards').style.height=(4*h+3*g)+'px';
   $('cards').innerHTML=S.order.map((i,pos)=>{const e=EV[i];let cls='';if(last&&!S.moved)cls=last[pos]?' ok':' bad';if(S.done&&!S.won)cls=P.answer[pos]===i?' ok':' bad';
-    return '<div class="cardx'+cls+'" data-i="'+i+'" style="transform:translateY('+pos*(H+G)+'px)"><div class="ev">'+esc(txt(i))+(S.done?'<span class="yr">'+yr(e)+'</span>':'')+'</div>'+
+    return '<div class="cardx'+cls+'" data-i="'+i+'" style="height:'+h+'px;transform:translateY('+pos*(h+g)+'px)"><div class="ev">'+esc(txt(i))+'</div>'+(S.done?'<span class="yr">'+yr(e)+'</span>':'')+
     (S.done?'':'<div class="mv"><button data-up="'+pos+'" aria-label="'+L().up+'"'+(pos===0?' disabled':'')+'>▲</button><button data-dn="'+pos+'" aria-label="'+L().dn+'"'+(pos===3?' disabled':'')+'>▼</button></div>')+'</div>';}).join('');
   $('tries').innerHTML=[0,1,2].map(k=>'<span class="dot'+(k<S.tries.length?' used':'')+'"></span>').join('')+'<span>'+L().left(3-S.tries.length)+'</span>';
   $('bGo').style.display=S.done?'none':'block';$('tries').style.display=S.done?'none':'flex';
-  if(S.done){$('msg').textContent='';showResult();}else $('res').style.display='none';
+  $('msg').style.display=S.done?'none':'';if(S.done){$('msg').textContent='';showResult();}else $('res').style.display='none';
 }
 
 /* ---------- drag ---------- */
@@ -343,9 +345,9 @@ function showResult(){
   const r=$('res');r.style.display='block';
   r.innerHTML='<h2>'+(S.won?L().win[S.tries.length-1]:L().lose)+'</h2><p>'+(S.won?L().winp(S.tries.length):L().losep)+'</p>'+
    '<div class="stats"><div><b>'+stats.played+'</b><span>'+L().st[0]+'</span></div><div><b>'+(stats.played?Math.round(stats.won/stats.played*100):0)+'%</b><span>'+L().st[1]+'</span></div><div><b>'+stats.streak+'</b><span>'+L().st[2]+'</span></div><div><b>'+stats.best+'</b><span>'+L().st[3]+'</span></div></div>'+
-   '<div class="share" id="shareBox">'+esc(shareText())+'</div><div class="row"><button class="pri" id="bShare">'+L().copy+'</button><button id="bMore">'+L().more+'</button></div>'+
+   '<div class="row"><button class="pri" id="bShare">'+L().copy+'</button><button id="bMore">'+L().more+'</button></div>'+
    (P.n===TODAY?'<p class="next">'+L().next+untilMidnight()+'</p>':'');
-  $('bShare').onclick=()=>{const t=shareText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('bShare').textContent=L().copied;}).catch(()=>{const rg=document.createRange();rg.selectNodeContents($('shareBox'));const s=getSelection();s.removeAllRanges();s.addRange(rg);$('bShare').textContent=L().sel;});};
+  $('bShare').onclick=()=>{const t=shareText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('bShare').textContent=L().copied;}).catch(()=>{prompt(L().sel,t);});};
   $('bMore').onclick=()=>load(100000+Math.floor(Math.random()*899999));
 }
 
