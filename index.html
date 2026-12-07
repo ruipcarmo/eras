@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3eadb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eras">
+<title>Eras — daily history puzzle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: curious, warm, quick — a museum placard you can rearrange over breakfast.
+   IDEA: four index cards pinned to a museum timeline; slide them into the order history happened.
+   PICTURE: the vertical timeline with its four cards IS the game, top of the page.
+   COLOUR and TYPE: parchment ground, ink brown, terracotta accent, olive for right; Fraunces + Work Sans.
+   LAYOUT: one narrow column: header, timeline of cards, check button, result card; sheets for archive and help. */
+:root{color-scheme:light dark;--bg:light-dark(#f3eadb,#1d1813);--card:light-dark(#fffaf0,#2a231c);--line:light-dark(#d9c9ab,#4a3d30);--ink:light-dark(#2a2118,#f1e7d6);--mute:light-dark(#7a6a55,#b5a58d);--acc:#b5482b;--ok:#4f7a3a;--bad:#b5482b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:6px 0 12px;border-bottom:1px solid var(--line)}
+.top h1{font-size:30px;font-weight:800;flex:1;letter-spacing:-.01em}.top h1 span{color:var(--acc)}
+.ib{min-width:44px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:14px;padding:0 10px}
+.streak{font-weight:600;color:var(--acc);white-space:nowrap}
+.sub{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:14px 0 4px;color:var(--mute);font-size:14px}
+.sub b{color:var(--ink);font-family:Fraunces,serif;font-size:20px;font-weight:600}
+</style>
+<header class="top"><h1>Eras<span>.</span></h1><span class="streak" id="streak"></span><button class="ib" id="bArch">Archive</button><button class="ib" id="bHelp" aria-label="How to play">?</button></header>
+<div class="sub"><b id="title">Today's puzzle</b><span id="date"></span></div>
+<p style="margin:0 0 10px;color:var(--mute);font-size:15px">Drag the cards into the order they happened.</p>
+
+<style>
+.tl{position:relative;padding-left:44px;margin:6px 0 4px}
+.tl::before{content:"";position:absolute;left:21px;top:22px;bottom:22px;width:2px;background:var(--line)}
+.end{position:absolute;left:0;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mute);background:var(--bg);padding:2px 0;writing-mode:vertical-rl;transform:rotate(180deg)}
+.end.a{top:0}.end.b{bottom:0}
+.cards{position:relative}
+.cardx{position:absolute;left:0;right:0;height:84px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:10px 8px 10px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 0 var(--line);transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .2s,background .2s;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.cardx::before{content:"";position:absolute;left:-28px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.cardx.drag{transition:none;z-index:5;box-shadow:0 14px 30px #0003;cursor:grabbing;border-color:var(--acc)}
+.cardx.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}.cardx.ok::before{background:var(--ok);border-color:var(--ok)}
+.cardx.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 9%,var(--card))}.cardx.bad::before{background:var(--bad);border-color:var(--bad)}
+.ev{font-size:16px;line-height:1.3;font-weight:500}
+.yr{display:block;font-family:Fraunces,serif;font-weight:800;font-size:15px;color:var(--acc);margin-top:3px}
+.mv{display:grid;gap:4px}.mv button{width:38px;height:30px;border:1px solid var(--line);background:transparent;border-radius:8px;font-size:13px;color:var(--mute)}
+.mv button:disabled{opacity:.3}
+</style>
+<section class="tl" aria-label="Timeline">
+<span class="end a">OLDEST</span><span class="end b">NEWEST</span>
+<div class="cards" id="cards"></div>
+</section>
+
+<style>
+.go{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:600;font-size:17px;margin-top:16px}
+.go:disabled{opacity:.45;cursor:default}
+.tries{display:flex;justify-content:center;gap:8px;margin:12px 0 0;align-items:center;color:var(--mute);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line)}.dot.used{background:var(--line)}
+.msg{text-align:center;min-height:24px;margin:8px 0 0;font-weight:500}
+.res{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;display:none}
+.res h2{font-size:28px;margin-bottom:6px}.res p{margin:0 0 10px;color:var(--mute)}
+.share{white-space:pre-wrap;background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:12px;font-size:16px;margin:8px 0 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.row .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+.stats div{background:var(--bg);border-radius:10px;padding:8px 2px;text-align:center}.stats b{display:block;font-family:Fraunces,serif;font-size:26px;line-height:1}.stats span{font-size:11px;color:var(--mute)}
+.next{text-align:center;color:var(--mute);font-size:14px;margin:12px 0 0}
+</style>
+<button class="go" id="bGo">Check order</button>
+<div class="tries" id="tries"></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<section class="res" id="res"></section>
+
+<style>
+.over{position:fixed;inset:0;background:#0007;display:none;align-items:flex-end;justify-content:center;z-index:20}
+.over.on{display:flex}
+.sheet{width:min(560px,100%);max-height:88svh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:28px;margin-bottom:10px}.sheet p{margin:0 0 10px}
+.x{float:right;min-width:44px;min-height:44px;border:0;background:none;font-size:26px;color:var(--mute)}
+.alist{display:grid;gap:8px}.alist button{display:flex;justify-content:space-between;align-items:center;min-height:52px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:12px;text-align:left}
+.alist span{font-size:13px;color:var(--mute)}
+</style>
+<div class="over" id="over"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* [year, event, approximate?] — negative years are BC */
+const EV=[
+[-3200,'Writing appears in Mesopotamia',1],[-2560,'The Great Pyramid of Giza is completed',1],[-1754,'The Code of Hammurabi is written',1],
+[-776,'The first recorded Olympic Games in Greece'],[-753,'Rome is founded, according to legend'],[-490,'The Battle of Marathon'],
+[-432,'The Parthenon is completed in Athens'],[-323,'Alexander the Great dies'],[-221,'Qin Shi Huang unifies China'],
+[-44,'Julius Caesar is assassinated'],[79,'Vesuvius erupts and buries Pompeii'],[105,'Paper is invented in China',1],
+[122,'Construction of Hadrian\'s Wall begins'],[476,'The Western Roman Empire falls'],[537,'Hagia Sophia is completed in Constantinople'],
+[622,'Muhammad migrates from Mecca to Medina'],[800,'Charlemagne is crowned Emperor'],[1066,'The Battle of Hastings'],
+[1088,'The University of Bologna is founded'],[1095,'The First Crusade is proclaimed'],[1143,'Portugal is recognised as a kingdom'],
+[1215,'The Magna Carta is sealed in England'],[1271,'Marco Polo sets out for Asia'],[1347,'The Black Death reaches Europe'],
+[1415,'Portugal conquers Ceuta'],[1440,'Gutenberg develops his printing press',1],[1453,'Constantinople falls to the Ottomans'],
+[1488,'Bartolomeu Dias rounds the Cape of Good Hope'],[1492,'Columbus reaches the Americas'],[1498,'Vasco da Gama reaches India by sea'],
+[1500,'Pedro Álvares Cabral reaches Brazil'],[1503,'Leonardo da Vinci begins the Mona Lisa',1],[1517,'Martin Luther posts his 95 Theses'],
+[1522,'The first voyage around the world is completed'],[1543,'Copernicus publishes his Sun-centred universe'],[1564,'William Shakespeare is born'],
+[1588,'The Spanish Armada is defeated'],[1605,'The first part of Don Quixote is published'],[1609,'Galileo turns his telescope to the sky'],
+[1620,'The Mayflower reaches North America'],[1633,'Galileo is put on trial by the Inquisition'],[1640,'Portugal restores its independence from Spain'],
+[1687,'Newton publishes his laws of motion'],[1752,'Benjamin Franklin\'s kite experiment'],[1755,'The great earthquake destroys Lisbon'],
+[1769,'James Watt patents his improved steam engine'],[1776,'The US Declaration of Independence'],[1789,'The storming of the Bastille'],
+[1796,'Edward Jenner tests the first smallpox vaccine'],[1804,'Napoleon is crowned Emperor of the French'],[1815,'The Battle of Waterloo'],
+[1825,'The first public steam railway opens in England'],[1837,'Victoria becomes Queen of the United Kingdom'],[1848,'The Communist Manifesto is published'],
+[1859,'Darwin publishes On the Origin of Species'],[1861,'The American Civil War begins'],[1865,'Abraham Lincoln is assassinated'],
+[1869,'The Suez Canal opens'],[1876,'Alexander Graham Bell patents the telephone'],[1879,'Edison demonstrates his light bulb'],
+[1886,'Karl Benz patents his motor car'],[1889,'The Eiffel Tower opens in Paris'],[1895,'The Lumière brothers\' first public film show'],
+[1896,'The first modern Olympic Games in Athens'],[1903,'The Wright brothers\' first powered flight'],[1905,'Einstein publishes special relativity'],
+[1908,'The Ford Model T goes on sale'],[1910,'Portugal becomes a republic'],[1912,'The Titanic sinks'],
+[1914,'World War I begins'],[1917,'The Russian Revolution'],[1922,'Tutankhamun\'s tomb is discovered'],
+[1926,'Television is first demonstrated in public'],[1928,'Alexander Fleming discovers penicillin'],[1929,'The Wall Street Crash'],
+[1936,'The Spanish Civil War begins'],[1939,'World War II begins'],[1945,'World War II ends'],
+[1947,'India becomes independent'],[1948,'The Universal Declaration of Human Rights'],[1953,'The structure of DNA is described'],
+[1957,'Sputnik, the first satellite, is launched'],[1961,'Yuri Gagarin becomes the first person in space'],[1963,'John F. Kennedy is assassinated'],
+[1969,'Humans first walk on the Moon'],[1973,'The first mobile phone call is made'],[1974,'The Carnation Revolution in Portugal'],
+[1981,'The IBM Personal Computer is launched'],[1986,'The Chernobyl nuclear disaster'],[1989,'The Berlin Wall falls'],
+[1990,'The Hubble Space Telescope is launched'],[1991,'The World Wide Web goes public'],[1994,'Nelson Mandela becomes president of South Africa'],
+[1996,'Dolly the sheep, the first cloned mammal, is born'],[1997,'Hong Kong is handed over to China'],[1998,'Google is founded'],
+[1999,'Macau is handed over to China'],[2001,'Wikipedia is launched'],[2002,'Timor-Leste becomes an independent country'],
+[2004,'Facebook is launched'],[2005,'YouTube is launched'],[2007,'The first iPhone goes on sale'],
+[2008,'The collapse of Lehman Brothers starts a global crisis'],[2012,'The Curiosity rover lands on Mars'],[2016,'Portugal wins the European football championship'],
+[2020,'COVID-19 is declared a pandemic'],
+[-10000,'Farming begins in the Fertile Crescent',1],[-3500,'The wheel is invented in Mesopotamia',1],[-3100,'Upper and Lower Egypt are unified',1],
+[-3000,'Construction of Stonehenge begins',1],[-2500,'The Indus Valley city of Mohenjo-daro flourishes',1],[-2334,'Sargon of Akkad founds the first empire',1],
+[-1600,'The Shang dynasty rises in China',1],[-1353,'Akhenaten becomes pharaoh of Egypt',1],[-1279,'Ramesses II becomes pharaoh of Egypt',1],
+[-1177,'The Bronze Age collapse sweeps the Mediterranean',1],[-814,'Carthage is founded, according to legend'],[-750,'Homer composes the Iliad',1],
+[-722,'Assyria conquers the Kingdom of Israel'],[-612,'Nineveh falls to the Babylonians and Medes'],[-587,'Babylon destroys the First Temple in Jerusalem',1],
+[-563,'Siddhartha Gautama, the Buddha, is born',1],[-551,'Confucius is born',1],[-539,'Cyrus the Great captures Babylon'],
+[-509,'The Roman Republic is founded',1],[-480,'The Battle of Thermopylae'],[-431,'The Peloponnesian War begins'],
+[-399,'Socrates is put to death in Athens'],[-387,'Plato founds his Academy in Athens',1],[-336,'Alexander the Great becomes king of Macedon'],
+[-331,'Alexandria is founded in Egypt',1],[-264,'The First Punic War begins'],[-261,'Emperor Ashoka fights the Kalinga War',1],
+[-218,'Hannibal crosses the Alps with elephants'],[-206,'The Han dynasty begins in China',1],[-146,'Rome destroys Carthage'],
+[-73,'Spartacus leads a slave revolt against Rome'],[-49,'Julius Caesar crosses the Rubicon'],[-31,'The Battle of Actium'],
+[-27,'Augustus becomes the first Roman emperor'],[-4,'Jesus of Nazareth is born',1],
+[9,'The Battle of the Teutoburg Forest'],[30,'Jesus is crucified in Jerusalem',1],[43,'The Roman conquest of Britain begins'],
+[64,'The Great Fire of Rome'],[70,'The Romans destroy the Second Temple in Jerusalem'],[80,'The Colosseum opens in Rome'],
+[117,'The Roman Empire reaches its greatest size'],[126,'The Pantheon in Rome is completed',1],[220,'The Han dynasty ends in China'],
+[313,'The Edict of Milan grants tolerance to Christians'],[325,'The Council of Nicaea'],[330,'Constantinople becomes the Roman capital'],
+[410,'The Visigoths sack Rome'],[451,'Attila the Hun is defeated at the Catalaunian Plains'],[455,'The Vandals sack Rome'],
+[527,'Justinian becomes Byzantine emperor'],[570,'Muhammad is born in Mecca',1],[618,'The Tang dynasty begins in China'],
+[632,'Muhammad dies in Medina'],[711,'Muslim armies cross into the Iberian Peninsula'],[732,'The Battle of Tours'],
+[762,'Baghdad is founded'],[793,'Vikings raid the monastery of Lindisfarne'],[868,'The Diamond Sutra, the oldest dated printed book'],
+[871,'Alfred the Great becomes king of Wessex'],[960,'The Song dynasty begins in China'],[962,'Otto I is crowned Holy Roman Emperor'],
+[987,'Hugh Capet becomes king of France'],[1000,'Leif Erikson reaches North America',1],[1054,'The Great Schism splits the Christian Church'],
+[1086,'The Domesday Book is compiled in England'],[1099,'Crusaders capture Jerusalem'],[1128,'The Battle of São Mamede'],
+[1147,'Lisbon is taken from the Moors'],[1163,'Construction of Notre-Dame de Paris begins'],[1187,'Saladin captures Jerusalem'],
+[1204,'Crusaders sack Constantinople'],[1206,'Genghis Khan is proclaimed ruler of the Mongols'],[1290,'Portugal\'s first university is founded'],
+[1297,'The Treaty of Alcañices fixes Portugal\'s borders'],[1299,'The Ottoman Empire is founded',1],[1308,'Dante begins the Divine Comedy',1],
+[1325,'The Aztecs found Tenochtitlan',1],[1337,'The Hundred Years\' War begins'],[1353,'Boccaccio completes the Decameron',1],
+[1368,'The Ming dynasty begins in China'],[1385,'The Battle of Aljubarrota'],[1386,'England and Portugal sign the Treaty of Windsor'],
+[1387,'Chaucer begins The Canterbury Tales',1],[1405,'Zheng He sets sail on his first great voyage'],[1419,'Portuguese sailors reach Madeira'],
+[1427,'Portuguese sailors reach the Azores',1],[1431,'Joan of Arc is burned at the stake'],[1434,'Gil Eanes sails past Cape Bojador'],
+[1450,'The Incas build Machu Picchu',1],[1452,'Leonardo da Vinci is born'],[1475,'Michelangelo is born'],
+[1494,'The Treaty of Tordesillas divides the New World'],[1498,'Leonardo completes The Last Supper',1],[1504,'Michelangelo completes his statue of David'],
+[1510,'Afonso de Albuquerque conquers Goa'],[1511,'Portugal conquers Malacca'],[1512,'Michelangelo finishes the Sistine Chapel ceiling'],
+[1513,'Machiavelli writes The Prince'],[1515,'Portuguese traders first reach Timor',1],[1519,'Magellan sets sail to circle the globe'],
+[1521,'Cortés conquers the Aztec capital'],[1524,'Luís de Camões is born',1],[1526,'Babur founds the Mughal Empire'],
+[1532,'Pizarro captures the Inca emperor Atahualpa'],[1534,'Henry VIII breaks with the Church of Rome'],[1545,'The Council of Trent opens'],
+[1557,'The Portuguese settle in Macau',1],[1558,'Elizabeth I becomes Queen of England'],[1572,'Camões publishes The Lusiads'],
+[1578,'The Battle of Alcácer Quibir'],[1580,'Portugal falls under the Spanish crown'],[1582,'The Gregorian calendar is introduced'],
+[1590,'The compound microscope is invented',1],[1600,'The English East India Company is founded'],[1603,'The Tokugawa shogunate begins in Japan'],
+[1607,'The English found Jamestown in Virginia'],[1608,'The first telescope patent is filed'],[1618,'The Thirty Years\' War begins'],
+[1628,'William Harvey describes how blood circulates'],[1632,'Construction of the Taj Mahal begins'],[1642,'Rembrandt paints The Night Watch'],
+[1645,'Blaise Pascal builds his calculating machine',1],[1648,'The Peace of Westphalia'],[1656,'Huygens builds the first pendulum clock'],
+[1665,'The Great Plague of London'],[1666,'The Great Fire of London'],[1683,'The Ottoman siege of Vienna fails'],
+[1685,'Johann Sebastian Bach is born'],[1688,'The Glorious Revolution in England'],[1703,'Saint Petersburg is founded'],
+[1707,'England and Scotland unite as Great Britain'],[1714,'Fahrenheit invents the mercury thermometer'],[1719,'Robinson Crusoe is published'],
+[1726,'Gulliver\'s Travels is published'],[1735,'Linnaeus publishes his system for naming living things'],[1741,'Handel composes Messiah'],
+[1751,'The first volume of the Encyclopédie appears'],[1756,'Wolfgang Amadeus Mozart is born'],[1759,'Pombal expels the Jesuits from Portugal'],
+[1762,'Rousseau publishes The Social Contract'],[1764,'The spinning jenny is invented',1],[1768,'James Cook sets out on his first voyage'],
+[1769,'Napoleon Bonaparte is born'],[1770,'Ludwig van Beethoven is born'],[1773,'The Boston Tea Party'],
+[1783,'The Montgolfier brothers\' first balloon flight'],[1787,'The US Constitution is signed'],[1793,'King Louis XVI is executed'],
+[1799,'The Rosetta Stone is discovered'],[1800,'Volta invents the electric battery'],[1803,'The Louisiana Purchase'],
+[1805,'The Battle of Trafalgar'],[1807,'The Portuguese royal family flees to Brazil'],[1809,'Charles Darwin and Abraham Lincoln are born'],
+[1810,'Mexico begins its war of independence'],[1812,'Napoleon invades Russia'],[1813,'Pride and Prejudice is published'],
+[1816,'The stethoscope is invented'],[1818,'Mary Shelley publishes Frankenstein'],[1820,'The Liberal Revolution in Porto'],
+[1822,'Brazil declares independence'],[1824,'Beethoven\'s Ninth Symphony premieres'],[1826,'The oldest surviving photograph is taken',1],
+[1830,'Belgium becomes independent'],[1831,'Faraday discovers electromagnetic induction'],[1833,'Britain abolishes slavery in most of its empire'],
+[1839,'The daguerreotype photograph is announced'],[1840,'The Penny Black, the first postage stamp'],[1843,'Dickens publishes A Christmas Carol'],
+[1844,'Morse sends the first long-distance telegraph message'],[1845,'The Great Famine begins in Ireland'],[1846,'Ether anaesthesia is first shown in public'],
+[1851,'Moby-Dick is published'],[1853,'The Crimean War begins'],[1862,'Victor Hugo publishes Les Misérables'],
+[1863,'The London Underground opens'],[1864,'The first Geneva Convention is signed'],[1867,'Portugal abolishes the death penalty'],
+[1868,'The Meiji Restoration in Japan'],[1870,'The Franco-Prussian War begins'],[1871,'Germany is unified'],
+[1874,'The first Impressionist exhibition in Paris'],[1877,'Edison invents the phonograph'],[1883,'The volcano Krakatoa erupts'],
+[1884,'The Berlin Conference on Africa opens'],[1885,'Pasteur tests his rabies vaccine'],[1888,'Brazil abolishes slavery'],
+[1890,'Britain\'s Ultimatum to Portugal'],[1891,'Basketball is invented'],[1893,'New Zealand gives women the vote'],
+[1898,'Marie and Pierre Curie discover radium'],[1901,'The first Nobel Prizes are awarded'],[1904,'FIFA is founded'],
+[1906,'The great San Francisco earthquake'],[1907,'Picasso paints Les Demoiselles d\'Avignon'],[1911,'Amundsen reaches the South Pole'],
+[1916,'The Battle of the Somme'],[1918,'World War I ends'],[1919,'The Treaty of Versailles is signed'],
+[1921,'Insulin is first isolated'],[1924,'The first Winter Olympics'],[1925,'The Great Gatsby is published'],
+[1927,'Lindbergh flies solo across the Atlantic'],[1930,'The first FIFA World Cup'],[1932,'Salazar becomes prime minister of Portugal'],
+[1933,'Hitler becomes chancellor of Germany'],[1937,'Picasso paints Guernica'],[1941,'The attack on Pearl Harbor'],
+[1944,'D-Day: Allied troops land in Normandy'],[1946,'ENIAC, an early electronic computer, is unveiled'],[1949,'NATO is founded'],
+[1950,'The Korean War begins'],[1954,'Roger Bannister runs the first four-minute mile'],[1955,'Rosa Parks refuses to give up her bus seat'],
+[1958,'NASA is founded'],[1959,'The Cuban Revolution'],[1962,'The Cuban Missile Crisis'],
+[1964,'Judo makes its Olympic debut in Tokyo'],[1966,'Eusébio leads Portugal to third place at the World Cup'],[1967,'The first human heart transplant'],
+[1968,'Martin Luther King Jr. is assassinated'],[1970,'The first Earth Day'],[1971,'The first email is sent'],
+[1975,'Indonesia invades Timor-Leste'],[1976,'Apple is founded'],[1977,'The Voyager probes are launched'],
+[1978,'The first test-tube baby is born'],[1979,'The Sony Walkman goes on sale'],[1980,'Smallpox is declared eradicated'],
+[1982,'The first CD player goes on sale'],[1983,'Scientists identify HIV'],[1984,'Carlos Lopes wins Portugal\'s first Olympic gold'],
+[1988,'Rosa Mota wins the Olympic marathon'],[1992,'The Maastricht Treaty is signed'],[1994,'Amazon is founded'],
+[1997,'Deep Blue beats Kasparov at chess'],[1998,'Expo 98 opens in Lisbon'],[2003,'The Human Genome Project is completed'],
+[2006,'Twitter is launched'],[2010,'Instagram is launched'],[2011,'The Fukushima nuclear disaster'],
+[2015,'The Paris climate agreement is signed'],[2019,'The first image of a black hole is revealed'],[2021,'The James Webb Space Telescope is launched'],
+[2022,'ChatGPT is released'],[1888,'Fernando Pessoa is born'],[1867,'Marie Curie is born'],[1879,'Albert Einstein is born'],
+[1918,'Nelson Mandela is born'],[1969,'The first message is sent over ARPANET'],[1950,'Alan Turing proposes the Turing test'],
+[1955,'The polio vaccine is declared safe'],[1863,'The Football Association is founded in London'],[1895,'Volleyball is invented'],
+[1949,'Orwell publishes Nineteen Eighty-Four'],[1954,'The Fellowship of the Ring is published'],[1967,'One Hundred Years of Solitude is published'],
+[1998,'José Saramago wins the Nobel Prize in Literature'],[1999,'Timor-Leste votes for independence'],[2004,'The Indian Ocean tsunami'],
+[2016,'AlphaGo beats Lee Sedol at Go'],[2012,'The Higgs boson is discovered'],[1961,'The Berlin Wall is built'],
+[1961,'The Portuguese colonial war begins in Angola'],[1986,'Portugal joins the European Community'],[1990,'Nelson Mandela is released from prison'],
+[1991,'The Soviet Union is dissolved'],[2001,'The September 11 attacks'],[2002,'Euro coins and notes enter circulation'],
+[1945,'An atomic bomb is dropped on Hiroshima'],[1948,'The State of Israel is founded'],[1949,'The People\'s Republic of China is founded'],
+[1918,'The Spanish flu pandemic begins'],[1917,'The reported apparitions at Fátima'],[1926,'A military coup ends Portugal\'s First Republic'],
+[1920,'American women win the right to vote'],[1957,'The Treaty of Rome creates the European Economic Community'],[1963,'Martin Luther King\'s "I Have a Dream" speech'],
+[1975,'The Vietnam War ends'],[1975,'Angola and Mozambique become independent'],[1979,'The Iranian Revolution'],
+[1989,'Tim Berners-Lee proposes the World Wide Web'],[1600,'Shakespeare writes Hamlet',1],[1665,'Vermeer paints Girl with a Pearl Earring',1],
+[1831,'Victor Hugo publishes The Hunchback of Notre-Dame'],[1869,'Mendeleev publishes the periodic table'],[1869,'War and Peace is published in full'],
+[1876,'Mark Twain publishes Tom Sawyer'],[1888,'Van Gogh paints his Sunflowers'],[1889,'Van Gogh paints The Starry Night'],
+[1922,'James Joyce publishes Ulysses'],[1867,'Alfred Nobel patents dynamite'],[1867,'The United States buys Alaska'],
+[1848,'The California Gold Rush begins'],[1851,'The Great Exhibition opens in London'],[1895,'Röntgen discovers X-rays'],
+[1901,'Marconi sends a radio signal across the Atlantic'],[1580,'Luís de Camões dies'],[1492,'Granada, the last Muslim kingdom in Spain, falls'],
+[1519,'Cortés lands in Mexico'],[1513,'The Portuguese reach China by sea'],[1543,'The Portuguese reach Japan'],
+[1953,'Hillary and Tenzing climb Mount Everest'],[1756,'The Seven Years\' War begins'],[1642,'The English Civil War begins'],
+[1930,'Pluto is discovered'],[1937,'The Hindenburg airship disaster'],[1960,'Seventeen African countries win independence'],
+[1947,'The transistor is invented'],[2004,'Portugal hosts the European football championship'],[2016,'The UK votes to leave the European Union'],
+[1885,'The first motorcycle is built by Daimler'],[1912,'Scott\'s expedition reaches the South Pole'],[1955,'Disneyland opens in California'],
+[1884,'Greenwich becomes the Prime Meridian'],[1896,'Becquerel discovers radioactivity'],[1909,'Blériot flies across the English Channel'],
+[1914,'The Panama Canal opens'],[1927,'The first feature film with sound'],[1931,'The Empire State Building opens'],
+[1936,'The Berlin Olympics'],[1940,'The Battle of Britain'],[1943,'The Battle of Stalingrad ends'],
+[1965,'The first spacewalk'],[1972,'Pong, the first hit video game'],[1981,'The first Space Shuttle flight'],
+[1985,'Scientists find the hole in the ozone layer'],[1995,'The Euro is chosen as Europe\'s new currency name'],[2000,'The International Space Station welcomes its first crew'],
+[2008,'Barack Obama is elected US president'],[2009,'Bitcoin is launched'],[2013,'Pope Francis is elected']
+];
+const yr=e=>(e[2]?'c. ':'')+(e[0]<0?(-e[0])+' BC':e[0]);
+
+function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};}
+const START=new Date(2026,11,7);
+const dayNum=d=>Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-START)/864e5)+1;
+const dateOf=n=>{const d=new Date(START);d.setDate(d.getDate()+n-1);return d;};
+const TODAY=Math.max(1,dayNum(new Date()));
+function makePuzzle(n){
+  const r=rng(n*104729+7);
+  for(let tries=0;tries<200;tries++){
+    const pick=[];const used=new Set();
+    while(pick.length<4){const i=Math.floor(r()*EV.length);if(!used.has(i)){used.add(i);pick.push(i);}}
+    const ys=pick.map(i=>EV[i][0]).sort((a,b)=>a-b);
+    let ok=true;for(let k=1;k<4;k++)if(ys[k]-ys[k-1]<5)ok=false;
+    if(ok){const order=pick.slice().sort((a,b)=>EV[a][0]-EV[b][0]);let sh;do{sh=pick.slice().sort(()=>r()-0.5);}while(sh.join()===order.join());return {n,answer:order,start:sh};}
+  }
+}
+
+/* ---------- state ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+let stats=store.get('eras_stats',{played:0,won:0,streak:0,best:0,last:0});
+if(stats.last&&stats.last<TODAY-1&&stats.streak){stats.streak=0;store.set('eras_stats',stats);}
+let P,S;
+const isDaily=n=>n<100000;
+function load(n){P=makePuzzle(n);S=store.get('eras2_'+n,null)||{order:P.start.slice(),tries:[],done:false,won:false};render();window.scrollTo({top:0});}
+const save=()=>store.set('eras2_'+P.n,S);
+
+/* ---------- render ---------- */
+const H=84,G=10;
+function render(){
+  $('streak').textContent=stats.streak?'🔥 '+stats.streak:'';
+  $('title').textContent=isDaily(P.n)?(P.n===TODAY?'Puzzle #'+P.n:'Archive #'+P.n):'Practice';
+  $('date').textContent=isDaily(P.n)?dateOf(P.n).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'Unlimited';
+  const last=S.tries[S.tries.length-1];
+  $('cards').style.height=(4*H+3*G)+'px';
+  $('cards').innerHTML=S.order.map((i,pos)=>{const e=EV[i];let cls='';if(last&&!S.moved)cls=last[pos]?' ok':' bad';if(S.done&&!S.won)cls=P.answer[pos]===i?' ok':' bad';
+    return '<div class="cardx'+cls+'" data-i="'+i+'" style="transform:translateY('+pos*(H+G)+'px)"><div class="ev">'+esc(e[1])+(S.done?'<span class="yr">'+yr(e)+'</span>':'')+'</div>'+
+    (S.done?'':'<div class="mv"><button data-up="'+pos+'" aria-label="Move up"'+(pos===0?' disabled':'')+'>▲</button><button data-dn="'+pos+'" aria-label="Move down"'+(pos===3?' disabled':'')+'>▼</button></div>')+'</div>';}).join('');
+  $('tries').innerHTML=[0,1,2].map(k=>'<span class="dot'+(k<S.tries.length?' used':'')+'"></span>').join('')+'<span>'+(3-S.tries.length)+' '+(3-S.tries.length===1?'try':'tries')+' left</span>';
+  $('bGo').style.display=S.done?'none':'block';$('tries').style.display=S.done?'none':'flex';
+  if(S.done){$('msg').textContent='';showResult();}else $('res').style.display='none';
+}
+
+/* ---------- drag ---------- */
+let drag=null;
+$('cards').addEventListener('pointerdown',e=>{
+  if(S.done||e.target.closest('button'))return;const c=e.target.closest('.cardx');if(!c)return;
+  const from=S.order.indexOf(+c.dataset.i);drag={c,from,to:from,y0:e.clientY};c.classList.add('drag');c.setPointerCapture(e.pointerId);
+});
+$('cards').addEventListener('pointermove',e=>{
+  if(!drag)return;const dy=e.clientY-drag.y0;const y=drag.from*(H+G)+dy;
+  drag.c.style.transform='translateY('+Math.max(-10,Math.min(3*(H+G)+10,y))+'px) scale(1.02)';
+  const to=Math.max(0,Math.min(3,Math.round(y/(H+G))));drag.to=to;
+  const others=S.order.filter((_,k)=>k!==drag.from);
+  [...$('cards').children].forEach(el=>{if(el===drag.c)return;let k=others.indexOf(+el.dataset.i);if(k>=to)k++;el.style.transform='translateY('+k*(H+G)+'px)';});
+});
+function endDrag(){if(!drag)return;const {from,to}=drag;drag.c.classList.remove('drag');drag=null;
+  if(to!==from){const v=S.order.splice(from,1)[0];S.order.splice(to,0,v);clearMarks();save();}render();}
+$('cards').addEventListener('pointerup',endDrag);$('cards').addEventListener('pointercancel',endDrag);
+$('cards').addEventListener('click',e=>{const u=e.target.closest('[data-up]'),d=e.target.closest('[data-dn]');
+  const swap=(a,b)=>{[S.order[a],S.order[b]]=[S.order[b],S.order[a]];clearMarks();save();render();};
+  if(u)swap(+u.dataset.up,+u.dataset.up-1);if(d)swap(+d.dataset.dn,+d.dataset.dn+1);});
+function clearMarks(){if(S.tries.length&&!S.done)S.moved=true;}
+
+/* ---------- check ---------- */
+$('bGo').onclick=()=>{
+  const res=S.order.map((i,pos)=>P.answer[pos]===i);S.tries.push(res);S.moved=false;
+  const right=res.filter(Boolean).length;
+  if(right===4){S.done=true;S.won=true;finish();}
+  else if(S.tries.length>=3){S.done=true;S.won=false;finish();}
+  else{$('msg').textContent=right===0?'None in the right place. Try again.':right+' of 4 in the right place.';save();render();}
+};
+function finish(){
+  if(isDaily(P.n)&&P.n===TODAY&&!S.counted){S.counted=true;stats.played++;
+    if(S.won){stats.won++;stats.streak=stats.last===P.n-1?stats.streak+1:1;stats.last=P.n;stats.best=Math.max(stats.best,stats.streak);}else stats.streak=0;
+    store.set('eras_stats',stats);}
+  S.order=S.won?S.order:P.answer.slice();save();render();
+}
+function shareText(){
+  return 'Eras '+(isDaily(P.n)?'#'+P.n:'practice')+' '+(S.won?S.tries.length+'/3':'X/3')+'\n'+S.tries.map(t=>t.map(x=>x?'🟩':'🟥').join('')).join('\n')+(stats.streak&&P.n===TODAY?'\n🔥 '+stats.streak:'')+'\n'+location.href.split('#')[0];
+}
+function untilMidnight(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),s=Math.floor((m-n)/1000);return Math.floor(s/3600)+'h '+String(Math.floor(s%3600/60)).padStart(2,'0')+'m';}
+function showResult(){
+  const r=$('res');r.style.display='block';
+  r.innerHTML='<h2>'+(S.won?['Perfect!','Well done!','Phew, got it!'][S.tries.length-1]:'Not this time')+'</h2><p>'+(S.won?'You put history in order in '+S.tries.length+(S.tries.length===1?' try.':' tries.'):'Here is the right order, with the years.')+'</p>'+
+   '<div class="stats"><div><b>'+stats.played+'</b><span>Played</span></div><div><b>'+(stats.played?Math.round(stats.won/stats.played*100):0)+'%</b><span>Won</span></div><div><b>'+stats.streak+'</b><span>Streak</span></div><div><b>'+stats.best+'</b><span>Best</span></div></div>'+
+   '<div class="share" id="shareBox">'+esc(shareText())+'</div><div class="row"><button class="pri" id="bShare">Copy result</button><button id="bMore">Practice puzzle</button></div>'+
+   (P.n===TODAY?'<p class="next">Next puzzle in '+untilMidnight()+'</p>':'');
+  $('bShare').onclick=()=>{const t=shareText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('bShare').textContent='Copied ✓';}).catch(()=>{const rg=document.createRange();rg.selectNodeContents($('shareBox'));const s=getSelection();s.removeAllRanges();s.addRange(rg);$('bShare').textContent='Select and copy';});};
+  $('bMore').onclick=()=>load(100000+Math.floor(Math.random()*899999));
+}
+
+/* ---------- sheets ---------- */
+function sheet(h){$('sheet').innerHTML='<button class="x" id="bX" aria-label="Close">×</button>'+h;$('over').classList.add('on');$('bX').onclick=close;}
+function close(){$('over').classList.remove('on');}
+$('over').onclick=e=>{if(e.target.id==='over')close();};addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+$('bHelp').onclick=help;
+function help(){sheet('<h2>How to play</h2><p>Every day there are four moments from history — the same four for everyone.</p><p>Drag the cards (or use the arrows) so the <b>oldest is at the top</b> and the <b>newest at the bottom</b>, then press <b>Check order</b>.</p><p>Green cards are in the right place, red ones are not. You have <b>three tries</b>.</p><p>Come back each day to build your 🔥 streak, or play unlimited practice puzzles.</p><div class="row"><button class="pri" id="bOk">Let\'s play</button></div>');$('bOk').onclick=close;}
+$('bArch').onclick=()=>{const rows=[];for(let n=TODAY;n>=Math.max(1,TODAY-29);n--){const s=store.get('eras2_'+n,null);rows.push('<button data-n="'+n+'"><b>'+(n===TODAY?'Today · ':'')+'#'+n+'</b><span>'+dateOf(n).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' · '+(!s?'New':s.done?(s.won?'Solved ✅':'Missed ❌'):'In progress')+'</span></button>');}
+  sheet('<h2>Archive</h2><p>Past daily puzzles, and unlimited practice.</p><div class="alist"><button data-n="p"><b>🎲 Practice puzzle</b><span>Unlimited</span></button>'+rows.join('')+'</div>');
+  $('sheet').querySelector('.alist').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;close();load(b.dataset.n==='p'?100000+Math.floor(Math.random()*899999):+b.dataset.n);};};
+
+load(TODAY);
+if(!store.get('eras_seen',false)){store.set('eras_seen',true);help();}
+}
+</script>
+</body>
+</html>
