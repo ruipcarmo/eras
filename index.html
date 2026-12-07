@@ -336,6 +336,7 @@ $('bGo').onclick=()=>{
   else{$('msg').textContent=right===0?L().none:L().some(right);save();render();}
 };
 function finish(){
+  const N_=P.n;try{window.goatcounter&&window.goatcounter.count&&window.goatcounter.count({path:'eras-'+(isDaily(N_)?'daily':'practice')+'-'+(S.won?'win':'loss'),title:'eras finished',event:true});}catch(e){}
   if(isDaily(P.n)&&P.n===TODAY&&!S.counted){S.counted=true;stats.played++;
     if(S.won){stats.won++;stats.streak=stats.last===P.n-1?stats.streak+1:1;stats.last=P.n;stats.best=Math.max(stats.best,stats.streak);}else stats.streak=0;
     store.set('eras_stats',stats);}
@@ -400,5 +401,6 @@ load(TODAY);
 if(!store.get('eras_seen',false)){store.set('eras_seen',true);help();}
 }
 </script>
+<script data-goatcounter="https://challengelab.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
